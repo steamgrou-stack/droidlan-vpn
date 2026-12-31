@@ -115,8 +115,11 @@ private fun HomeScreen(
         }
     }
 
-    val connected = state is TunnelState.Connected
-    val connecting = state is TunnelState.Connecting || state is TunnelState.Reconnecting
+    // Snapshot the state into a plain local: smart casts do not apply to `by remember` delegated
+    // properties, which is why the first CI build failed here and the local one is not proof.
+    val s = state
+    val connected = s is TunnelState.Connected
+    val connecting = s is TunnelState.Connecting || s is TunnelState.Reconnecting
 
     // Placeholder profile until the profile editor lands. Kept explicit so it's obvious in code review.
     val demo = remember {
@@ -130,11 +133,11 @@ private fun HomeScreen(
         Spacer(Modifier.height(48.dp))
         Text("DroidLAN", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White)
         Text(
-            when (state) {
-                is TunnelState.Connected -> "Connected · ${state.transport.name.lowercase()}"
+            when (s) {
+                is TunnelState.Connected -> "Connected · ${s.transport.name.lowercase()}"
                 is TunnelState.Connecting -> "Connecting…"
-                is TunnelState.Reconnecting -> "Reconnecting (${state.attempt})"
-                is TunnelState.Error -> state.message
+                is TunnelState.Reconnecting -> "Reconnecting (${s.attempt})"
+                is TunnelState.Error -> s.message
                 TunnelState.Idle -> "Disconnected"
             },
             color = if (connected) Color(0xFF69F0AE) else Color(0xFF90A4AE),
@@ -152,11 +155,11 @@ private fun HomeScreen(
             Text(if (connected) "STOP" else "START", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
 
-        if (state is TunnelState.Connected) {
+        if (s is TunnelState.Connected) {
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                Stat("↓", DroidLanVpnService.fmt(state.rxBytes))
-                Stat("↑", DroidLanVpnService.fmt(state.txBytes))
+                Stat("↓", DroidLanVpnService.fmt(s.rxBytes))
+                Stat("↑", DroidLanVpnService.fmt(s.txBytes))
             }
         }
 

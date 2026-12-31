@@ -23,18 +23,29 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # setup-android installs cmdline-tools + platform-tools and accepts licenses. Calling `sdkmanager
-      # --install` ourselves on top of it is what broke the first run: it tried to install the removed
-      # `tools` package. Let the action own the SDK, and only add what we actually compile against.
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept SDK licenses
-        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
-
-      - name: Install platform and build-tools
+      # Not using android-actions/setup-android: that action internally runs
+      # `sdkmanager --install tools`, and the `tools` package was removed from the
+      # repository. It fails before our own steps ever run. Installing cmdline-tools
+      # directly is fewer moving parts and doesn't depend on a third-party action's
+      # internal package list staying current.
+      - name: Install Android cmdline-tools
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          set -e
+          SDK_ROOT="$HOME/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          cd /tmp
+          curl -fsSL -o cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q cmdtools.zip -d "$SDK_ROOT/cmdline-tools"
+          mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          echo "ANDROID_HOME=$SDK_ROOT" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> $GITHUB_ENV
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
+
+      - name: Accept licenses and install packages
+        run: |
+          set -e
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
